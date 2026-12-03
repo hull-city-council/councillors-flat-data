@@ -1,4 +1,4 @@
-name: Councillors
+name: Councillors and MPs
 
 on:
   push:
@@ -28,31 +28,42 @@ jobs:
           deno-version: v2.x
 
       - name: Fetch councillor data
-        run: curl -fsSL "${{ secrets.APIFY_ENDPOINT }}" -o councillors.json
+        run: |
+          curl \
+            --fail \
+            --silent \
+            --show-error \
+            --location \
+            --max-time 60 \
+            "${{ secrets.APIFY_ENDPOINT }}" \
+            --output councillors.json
 
+      - name: Process councillors and MPs
+        run: |
+          deno run \
+            --allow-read \
+            --allow-write \
+            --allow-net=cmis.hullcc.gov.uk,members-api.parliament.uk \
+            --unsafely-ignore-certificate-errors=cmis.hullcc.gov.uk \
+            postprocess.js
 
-      - name: Download councillor images
-        run: >
-          deno run
-          --allow-read
-          --allow-write
-          --allow-net=cmis.hullcc.gov.uk
-          --unsafely-ignore-certificate-errors=cmis.hullcc.gov.uk
-          postprocess.js
-
-      - name: Commit downloaded images and updated JSON
+      - name: Commit updated data and images
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git config core.fileMode false
 
-          git add councillors.json images/
+          git add \
+            councillors.json \
+            mps.json \
+            councillors_and_mps.json \
+            images/
 
           if git diff --staged --quiet; then
             echo "No content changes to commit."
             exit 0
           fi
 
-          git commit -m "Update councillor images"
+          git commit -m "Update councillor and MP data"
           git pull --rebase origin "${{ github.ref_name }}"
           git push
